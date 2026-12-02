@@ -614,6 +614,9 @@ body {
   .rescue-grid {
     grid-template-columns: 1fr;
   }
+  .search-row {
+    flex-direction: column;
+  }
   .cross-grid,
   .rescue-kpis {
     grid-template-columns: repeat(2, 1fr);
