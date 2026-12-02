@@ -1,0 +1,19 @@
+{
+  "name": "binlens-waste-router",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BinLens — Multi-city municipal waste sorting guide, contamination guard, and constrained surplus food rescue router (Arbiter Hacks V1: Rethinking Waste).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8"
+  }
+}

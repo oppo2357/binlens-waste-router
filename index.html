@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BinLens — Civic Waste Sorter &amp; Surplus Rescue Router</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">BL</span>
+        <div>
+          <div class="brand-name">BinLens</div>
+          <div class="brand-tag">Multi-City Sorting Guard &amp; Surplus Rescue Router</div>
+        </div>
+      </div>
+
+      <nav class="tab-switch" role="tablist" aria-label="Workspace mode">
+        <button id="tab-sorter" class="tab-btn active" role="tab" aria-selected="true">1. Item Sorter</button>
+        <button id="tab-rescue" class="tab-btn" role="tab" aria-selected="false">2. Surplus Rescue Router</button>
+      </nav>
+
+      <div class="impact-pill" title="Logged household items diverted cleanly">
+        <span class="imp-label">DIVERTED</span>
+        <span class="imp-val" id="hdr-impact">0 items · 0.00 kg CO₂e</span>
+      </div>
+    </header>
+
+    <!-- VIEW 1: MULTI-CITY MUNICIPAL SORTER -->
+    <main id="view-sorter" class="workspace">
+      <section class="control-strip">
+        <div class="city-group">
+          <div class="field-label">MUNICIPAL RULEBOOK</div>
+          <div id="city-pills" class="city-pills"></div>
+          <div id="city-note" class="city-note"></div>
+        </div>
+
+        <div class="search-group">
+          <label class="field-label" for="item-search">SEARCH ITEM (EN / 日本語)</label>
+          <div class="search-row">
+            <input id="item-search" type="search" placeholder="Try: pizza box, battery, ペットボトル, black tray, milk..." autocomplete="off" />
+            <select id="cat-filter" aria-label="Category filter">
+              <option value="All">All Categories</option>
+              <option value="Beverage">Beverage</option>
+              <option value="Food & Paper">Food &amp; Paper</option>
+              <option value="Plastics">Plastics</option>
+              <option value="Metals & Glass">Metals &amp; Glass</option>
+              <option value="Electronics & Hazard">Electronics &amp; Hazard</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="sorter-grid">
+        <div class="item-list-col">
+          <div class="col-head">
+            <span>MATCHING ITEMS (<span id="match-count">0</span>)</span>
+            <button id="btn-reset-log" class="text-btn">Reset Log</button>
+          </div>
+          <div id="item-list" class="item-list"></div>
+        </div>
+
+        <article class="detail-col" id="item-detail"></article>
+      </section>
+    </main>
+
+    <!-- VIEW 2: CONSTRAINED SURPLUS FOOD RESCUE ROUTER -->
+    <main id="view-rescue" class="workspace" hidden>
+      <section class="rescue-kpis">
+        <div class="kpi-card">
+          <span class="kpi-label">SURPLUS RESCUED</span>
+          <span class="kpi-val accent-green" id="kpi-rescued">0 kg</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">DIVERSION RATE</span>
+          <span class="kpi-val" id="kpi-diversion">0%</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">LANDFILL CO₂e AVOIDED</span>
+          <span class="kpi-val accent-blue" id="kpi-co2">0 kg</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">UNMATCHED OVERFLOW</span>
+          <span class="kpi-val accent-rust" id="kpi-unmatched">0 lots</span>
+        </div>
+      </section>
+
+      <section class="rescue-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Expiring Commercial Surplus Lots</h2>
+            <button id="btn-export-csv" class="secondary-btn">Export Dispatch CSV</button>
+          </div>
+
+          <form id="add-lot-form" class="add-lot-form">
+            <input id="lot-donor" type="text" placeholder="Donor (e.g. Shibuya Cafe)" required />
+            <input id="lot-item" type="text" placeholder="Items (e.g. Chilled salads)" required />
+            <input id="lot-kg" type="number" min="1" max="200" value="18" title="Weight kg" required />
+            <input id="lot-hours" type="number" min="0.5" max="24" step="0.5" value="2" title="Expires in hours" required />
+            <input id="lot-km" type="number" min="0.5" max="15" step="0.5" value="2.5" title="Distance km" required />
+            <label class="chk-wrap"><input id="lot-cold" type="checkbox" checked /> Cold-chain</label>
+            <button type="submit" class="primary-btn">Add Lot &amp; Re-Route</button>
+          </form>
+
+          <div id="lots-list" class="lots-list"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Constrained Dispatch Manifest</h2>
+            <span class="policy-tag">Urgency-First · Cold-Chain Preserving</span>
+          </div>
+          <p class="panel-sub">Ambient lots route to dry-goods shelters first so scarce refrigerated partner capacity stays free for perishable cold-chain lots.</p>
+          <div id="dispatch-list" class="dispatch-list"></div>
+          <div id="unmatched-box" class="unmatched-box" hidden></div>
+
+          <div class="partners-head">Receiving Community Hubs</div>
+          <div id="partners-list" class="partners-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
