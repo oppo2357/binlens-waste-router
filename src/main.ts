@@ -2,6 +2,7 @@ import { CITIES, WASTE_ITEMS, searchWasteItems, type CityId, type WasteItem } fr
 import {
   SAMPLE_PARTNERS,
   SAMPLE_SURPLUS_LOTS,
+  capacityUpgradeInsights,
   computeRescuePlan,
   exportRescuePlanCsv,
   type RescuePartner,
@@ -13,6 +14,18 @@ const LOG_KEY = 'binlens_diversion_log_v1';
 interface DiversionLog {
   items: number;
   co2eKg: number;
+}
+
+const ESC_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+function esc(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ESC_MAP[ch] ?? ch);
 }
 
 function loadLog(): DiversionLog {
@@ -37,7 +50,7 @@ function saveLog(log: DiversionLog): void {
 let activeCity: CityId = 'tokyo';
 let selectedItemId: string = WASTE_ITEMS[0].id;
 let diversionLog: DiversionLog = loadLog();
-let surplusLots: SurplusLot[] = [...SAMPLE_SURPLUS_LOTS];
+const surplusLots: SurplusLot[] = [...SAMPLE_SURPLUS_LOTS];
 const partners: RescuePartner[] = [...SAMPLE_PARTNERS];
 
 const tabSorter = document.getElementById('tab-sorter') as HTMLButtonElement;
@@ -45,6 +58,7 @@ const tabRescue = document.getElementById('tab-rescue') as HTMLButtonElement;
 const viewSorter = document.getElementById('view-sorter') as HTMLElement;
 const viewRescue = document.getElementById('view-rescue') as HTMLElement;
 const hdrImpact = document.getElementById('hdr-impact')!;
+hdrImpact.setAttribute('aria-live', 'polite');
 
 const cityPillsEl = document.getElementById('city-pills')!;
 const cityNoteEl = document.getElementById('city-note')!;
@@ -70,9 +84,12 @@ function updateHeaderImpact(): void {
   hdrImpact.textContent = `${diversionLog.items} items · ${diversionLog.co2eKg.toFixed(2)} kg CO₂e`;
 }
 
-function renderCities(): void {
+function renderCities(restoreFocus = false): void {
   cityPillsEl.innerHTML = CITIES.map(
-    (c) => `<button type="button" class="city-pill ${c.id === activeCity ? 'active' : ''}" data-city="${c.id}">${c.name}</button>`,
+    (c) =>
+      `<button type="button" class="city-pill ${c.id === activeCity ? 'active' : ''}" aria-pressed="${
+        c.id === activeCity ? 'true' : 'false'
+      }" data-city="${esc(c.id)}">${esc(c.name)}</button>`,
   ).join('');
   const current = CITIES.find((c) => c.id === activeCity)!;
   cityNoteEl.textContent = `${current.authority}: ${current.shortNote}`;
@@ -80,10 +97,14 @@ function renderCities(): void {
   cityPillsEl.querySelectorAll<HTMLButtonElement>('.city-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeCity = btn.dataset.city as CityId;
-      renderCities();
+      renderCities(true);
       renderSorterList();
     });
   });
+
+  if (restoreFocus) {
+    cityPillsEl.querySelector<HTMLButtonElement>(`[data-city="${activeCity}"]`)?.focus();
+  }
 }
 
 function renderDetail(item: WasteItem): void {
@@ -95,28 +116,29 @@ function renderDetail(item: WasteItem): void {
       : item.contaminationRisk === 'medium'
         ? 'MEDIUM CONTAMINATION RISK'
         : 'LOW RISK — HIGH RECOVERY VALUE';
+  const activeCityName = CITIES.find((c) => c.id === activeCity)!.name;
 
   itemDetailEl.innerHTML = `
     <div class="detail-header">
       <div>
-        <div class="detail-cat">${item.category} · ~${Math.round(item.avgWeightKg * 1000)}g · ~${itemCo2} kg CO₂e saved</div>
-        <h1 class="detail-title">${item.name}</h1>
+        <div class="detail-cat">${esc(item.category)} · ~${Math.round(item.avgWeightKg * 1000)}g · ~${esc(itemCo2)} kg CO₂e saved</div>
+        <h1 class="detail-title">${esc(item.name)}</h1>
       </div>
-      <span class="stream-badge stream-${rule.stream}">${rule.binName}</span>
+      <span class="stream-badge stream-${esc(rule.stream)}">${esc(rule.binName)}</span>
     </div>
 
     <div class="prep-box">
-      <h3>Required Prep Steps (${CITIES.find((c) => c.id === activeCity)!.name})</h3>
+      <h3>Required Prep Steps (${esc(activeCityName)})</h3>
       <ol>
-        ${rule.prepSteps.map((s) => `<li>${s}</li>`).join('')}
+        ${rule.prepSteps.map((s) => `<li>${esc(s)}</li>`).join('')}
       </ol>
     </div>
 
-    <div class="contam-alert ${item.contaminationRisk}">
-      <strong>${riskLabel}:</strong> ${rule.contaminationNote}
+    <div class="contam-alert ${esc(item.contaminationRisk)}">
+      <strong>${esc(riskLabel)}:</strong> ${esc(rule.contaminationNote)}
     </div>
 
-    <button id="btn-log-sort" type="button" class="primary-btn">Log Correctly Sorted (+${itemCo2} kg CO₂e)</button>
+    <button id="btn-log-sort" type="button" class="primary-btn">Log Correctly Sorted (+${esc(itemCo2)} kg CO₂e)</button>
 
     <div class="cross-city">
       <h3>Why Location Rules Matter — Same Item Across 4 Cities</h3>
@@ -124,23 +146,25 @@ function renderDetail(item: WasteItem): void {
         ${CITIES.map(
           (c) => `
           <div class="cross-cell ${c.id === activeCity ? 'current' : ''}">
-            <div class="cross-city-name">${c.name}</div>
-            <div class="cross-bin">${item.rules[c.id].binName}</div>
+            <div class="cross-city-name">${esc(c.name)}</div>
+            <div class="cross-bin">${esc(item.rules[c.id].binName)}</div>
           </div>`,
         ).join('')}
       </div>
     </div>
   `;
 
-  document.getElementById('btn-log-sort')?.addEventListener('click', () => {
+  const logBtn = document.getElementById('btn-log-sort') as HTMLButtonElement | null;
+  logBtn?.addEventListener('click', () => {
     diversionLog.items += 1;
     diversionLog.co2eKg = Number((diversionLog.co2eKg + item.avgWeightKg * item.co2eSavedPerKg).toFixed(3));
     saveLog(diversionLog);
     updateHeaderImpact();
+    logBtn.textContent = `✓ Logged (+${itemCo2} kg CO₂e) · Log Another`;
   });
 }
 
-function renderSorterList(): void {
+function renderSorterList(restoreFocus = false): void {
   const matches = searchWasteItems(searchInput.value, catFilter.value);
   matchCountEl.textContent = String(matches.length);
 
@@ -156,11 +180,13 @@ function renderSorterList(): void {
   itemListEl.innerHTML = matches
     .map(
       (item) => `
-      <button type="button" class="item-btn ${item.id === selectedItemId ? 'active' : ''}" data-id="${item.id}">
-        <span class="item-btn-title">${item.name}</span>
+      <button type="button" class="item-btn ${item.id === selectedItemId ? 'active' : ''}" aria-pressed="${
+        item.id === selectedItemId ? 'true' : 'false'
+      }" data-id="${esc(item.id)}">
+        <span class="item-btn-title">${esc(item.name)}</span>
         <span class="item-btn-meta">
-          <span>${item.category}</span>
-          <span>${item.rules[activeCity].binName}</span>
+          <span>${esc(item.category)}</span>
+          <span>${esc(item.rules[activeCity].binName)}</span>
         </span>
       </button>`,
     )
@@ -169,9 +195,13 @@ function renderSorterList(): void {
   itemListEl.querySelectorAll<HTMLButtonElement>('.item-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       selectedItemId = btn.dataset.id!;
-      renderSorterList();
+      renderSorterList(true);
     });
   });
+
+  if (restoreFocus) {
+    itemListEl.querySelector<HTMLButtonElement>(`[data-id="${selectedItemId}"]`)?.focus();
+  }
 
   const activeItem = matches.find((m) => m.id === selectedItemId) ?? matches[0];
   renderDetail(activeItem);
@@ -179,6 +209,9 @@ function renderSorterList(): void {
 
 function renderRescue(): void {
   const plan = computeRescuePlan(surplusLots, partners);
+  const insights = capacityUpgradeInsights(surplusLots, partners, 20);
+  const topInsight = insights[0];
+
   kpiRescued.textContent = `${plan.totalRescuedKg} kg`;
   kpiDiversion.textContent = `${plan.diversionPct}%`;
   kpiCo2.textContent = `${plan.totalCo2eAvoidedKg} kg`;
@@ -189,8 +222,8 @@ function renderRescue(): void {
       (lot) => `
       <div class="lot-row">
         <div>
-          <div class="row-main">${lot.donorName} · ${lot.weightKg} kg</div>
-          <div class="row-sub">${lot.itemSummary} · Expires ${lot.expiresInHours}h · ${lot.distanceKm} km</div>
+          <div class="row-main">${esc(lot.donorName)} · ${esc(lot.weightKg)} kg</div>
+          <div class="row-sub">${esc(lot.itemSummary)} · Expires ${esc(lot.expiresInHours)}h · ${esc(lot.distanceKm)} km</div>
         </div>
         <span class="chip ${lot.requiresColdChain ? 'cold' : 'ambient'}">${lot.requiresColdChain ? 'COLD 4°C' : 'AMBIENT'}</span>
       </div>`,
@@ -202,8 +235,8 @@ function renderRescue(): void {
       (a) => `
       <div class="dispatch-row">
         <div>
-          <div class="row-main">${a.donorName} → ${a.partnerName}</div>
-          <div class="row-sub">${a.assignedKg} kg (${a.itemSummary}) · Window ${a.expiresInHours}h · Avoids ${a.co2eAvoidedKg} kg CO₂e</div>
+          <div class="row-main">${esc(a.donorName)} → ${esc(a.partnerName)}</div>
+          <div class="row-sub">${esc(a.assignedKg)} kg (${esc(a.itemSummary)}) · Window ${esc(a.expiresInHours)}h · Avoids ${esc(a.co2eAvoidedKg)} kg CO₂e</div>
         </div>
         <span class="chip ${a.requiresColdChain ? 'cold' : 'ambient'}">${a.requiresColdChain ? 'COLD' : 'DRY'}</span>
       </div>`,
@@ -212,9 +245,14 @@ function renderRescue(): void {
 
   if (plan.unmatchedLots.length > 0) {
     unmatchedBox.hidden = false;
-    unmatchedBox.textContent = plan.unmatchedLots
+    const unmatchedText = plan.unmatchedLots
       .map((u) => `${u.donorName}: ${u.remainingKg} kg unmatched (${u.reason})`)
       .join(' | ');
+    const roiHint =
+      topInsight && topInsight.gainKg > 0
+        ? ` — Capacity ROI: adding +${topInsight.deltaKg} kg to ${topInsight.partnerName} rescues +${topInsight.gainKg} kg (+${topInsight.co2eGainKg} kg CO₂e, FAO/WRAP 2.5 factor).`
+        : '';
+    unmatchedBox.textContent = unmatchedText + roiHint;
   } else {
     unmatchedBox.hidden = true;
   }
@@ -225,8 +263,8 @@ function renderRescue(): void {
       return `
         <div class="partner-row">
           <div>
-            <div class="row-main">${p.name}</div>
-            <div class="row-sub">Max range ${p.maxRangeKm} km · Used ${used.toFixed(1)} / ${p.remainingCapacityKg} kg</div>
+            <div class="row-main">${esc(p.name)}</div>
+            <div class="row-sub">Max range ${esc(p.maxRangeKm)} km · Used ${used.toFixed(1)} / ${esc(p.remainingCapacityKg)} kg</div>
           </div>
           <span class="chip ${p.hasRefrigeration ? 'cold' : 'ambient'}">${p.hasRefrigeration ? 'FRIDGE READY' : 'DRY ONLY'}</span>
         </div>`;
@@ -253,8 +291,8 @@ tabRescue.addEventListener('click', () => {
   renderRescue();
 });
 
-searchInput.addEventListener('input', renderSorterList);
-catFilter.addEventListener('change', renderSorterList);
+searchInput.addEventListener('input', () => renderSorterList());
+catFilter.addEventListener('change', () => renderSorterList());
 
 btnResetLog.addEventListener('click', () => {
   diversionLog = { items: 0, co2eKg: 0 };
@@ -270,7 +308,9 @@ addLotForm.addEventListener('submit', (e) => {
   const hours = Number((document.getElementById('lot-hours') as HTMLInputElement).value);
   const km = Number((document.getElementById('lot-km') as HTMLInputElement).value);
   const cold = (document.getElementById('lot-cold') as HTMLInputElement).checked;
-  if (!donor || !item || kg <= 0) return;
+  if (!donor || !item || !Number.isFinite(kg) || kg <= 0 || !Number.isFinite(hours) || hours <= 0 || !Number.isFinite(km) || km < 0) {
+    return;
+  }
 
   surplusLots.push({
     id: `LOT-${105 + surplusLots.length}`,
